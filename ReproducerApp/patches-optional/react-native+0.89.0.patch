@@ -1,0 +1,15 @@
+diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
+index bbbead7..7aa322c 100644
+--- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
++++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
+@@ -745,6 +745,10 @@ - (void)prepareForRecycle
+   // container frame after zoomScale reset (which may have mutated it in RTL).
+   _contentSize = CGSizeZero;
+   ((RCTEnhancedScrollView *)_scrollView).baseContentInset = RCTUIEdgeInsetsFromEdgeInsets(props.contentInset);
++  // automaticallyAdjustKeyboardInsets writes verticalScrollIndicatorInsets straight onto the
++  // UIScrollView outside of _props, so a recycled view can carry stale indicator insets into
++  // its next ScrollView (which then diffs against unchanged _props and never corrects it).
++  _scrollView.scrollIndicatorInsets = RCTUIEdgeInsetsFromEdgeInsets(props.scrollIndicatorInsets);
+   // We set the default behavior to "never" so that iOS
+   // doesn't do weird things to UIScrollView insets automatically
+   // and keeps it as an opt-in behavior.
