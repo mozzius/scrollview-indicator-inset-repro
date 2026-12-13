@@ -4,7 +4,14 @@
  * applied, because prepareForRecycle resets contentInset but not
  * scrollIndicatorInsets (and the diffing in updateProps then sees no change).
  *
- * See README.md for the full writeup and how to apply the one-line fix.
+ * The focused TextInput lives in the toolbar, NOT inside screen A's
+ * ScrollView. That matters: if it were a descendant of the ScrollView being
+ * recycled, removing that ScrollView from the window detaches the TextInput
+ * too, and UIKit's own "view left the window" handling resigns it as first
+ * responder (and so processes the keyboard-hide notification) *before*
+ * prepareForRecycle runs - which already fixes up the inset and hides the
+ * bug. Keeping the keyboard up for an unrelated reason while the ScrollView
+ * itself gets recycled is what actually reproduces it. See BUG.md.
  *
  * @format
  */
@@ -37,10 +44,6 @@ function ScreenA() {
       style={styles.scrollView}
       contentContainerStyle={styles.content}
     >
-      <TextInput
-        placeholder="Focus me, then tap Show B"
-        style={styles.input}
-      />
       {ROWS.map((i) => (
         <Row key={i} index={i} />
       ))}
@@ -77,13 +80,27 @@ function App() {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.toolbar}>
         <Text style={styles.instructions}>
-          Focus the text field in A, then tap Show B while the keyboard is up.
-          B's scroll indicator stops well above the bottom. Scroll B to the
-          end to see it clearly.
+          Focus the text field below and leave it alone - it swaps A for B
+          on its own after 1.5s, while the keyboard is still up. B's scroll
+          indicator stops well above the bottom. Scroll B to the end to see
+          it clearly.
         </Text>
         <Button
           title={showA ? 'Show B' : 'Show A'}
           onPress={() => setShowA((prev) => !prev)}
+        />
+        {/* Deliberately NOT inside ScreenA's ScrollView, and always mounted (not
+            conditional on showA) - see the comment above. If this unmounted
+            together with ScreenA, UIKit's own "view left the window" handling
+            would resign it as first responder (processing the keyboard-hide
+            notification) before the ScrollView's prepareForRecycle runs, which
+            already fixes up the inset and hides the bug. Auto-swaps on focus
+            (via a timer, not a second tap) so no other touch lands on the
+            screen before the swap happens either. */}
+        <TextInput
+          placeholder="Focus me - auto-swaps to B after 1.5s"
+          style={styles.input}
+          onFocus={() => setTimeout(() => setShowA(false), 1500)}
         />
       </View>
       {/* Swapping in one render makes B's ScrollView reuse A's recycled native view. */}
@@ -109,7 +126,6 @@ const styles = StyleSheet.create({
     borderColor: '#999',
     borderRadius: 6,
     padding: 10,
-    marginBottom: 12,
   },
   scrollView: {
     flex: 1,
